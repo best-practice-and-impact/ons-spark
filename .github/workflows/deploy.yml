@@ -14,7 +14,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
-        os: [ubuntu-latest]
+        # Python 3.8 is available on Ubuntu 22.04, but not newer runner images.
+        os: [ubuntu-22.04]
         python-version: [3.8]
     steps:
     - uses: actions/checkout@v3
