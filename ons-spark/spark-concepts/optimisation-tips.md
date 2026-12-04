@@ -34,7 +34,7 @@ Prefer query and data-layout improvements before changing session settings. The 
 - Consider [`.coalesce()`](https://spark.apache.org/docs/latest/api/python/reference/pyspark.sql/api/pyspark.sql.DataFrame.coalesce.html)/[`sdf_coalesce()`](https://spark.rstudio.com/packages/sparklyr/latest/reference/sdf_coalesce.html) after substantial filtering or to reduce output file counts, but do not apply it routinely. Too few partitions can reduce parallelism.
 - AQE can combine small partitions after a shuffle, reducing the need for manual changes. See [Automatic partition sizing with AQE](../spark-concepts/partitions.html#automatic-partition-sizing-with-aqe) and [Partition count configuration](../spark-concepts/partitions.html#partition-count-configuration) for details and examples.
 
-> [!TIP]
+>
 > See guidance on [Partitioning](../spark-concepts/partitions) and [Shuffling](../spark-concepts/shuffling) for more details.
 
 Run code on full dataset(s). Need further optimisation? Grab a link to the Spark UI.
@@ -48,7 +48,7 @@ Run code on full dataset(s). Need further optimisation? Grab a link to the Spark
 - For skew, compare task sizes in the Spark UI or group by the join or window keys and count the rows for each key.
 - Try improving the query or how the data is stored before changing session settings. If a setting needs changing, change one at a time and re-run the same workload to check whether it helps.
 
-> [!TIP]
+>
 > See articles on [Spark Application and UI](../spark-concepts/spark-application-and-ui.html#spark-application-overview) and [Partitions](../spark-concepts/partitions.html#intermediate-partitions-in-wide-operations) for more details.
 
 #### 6. How is Spark processing the data?
@@ -56,7 +56,7 @@ Run code on full dataset(s). Need further optimisation? Grab a link to the Spark
 - Find the relevant SQL DAG in the UI.
 - Complex plans can be simplified using persistence 
 
-> [!TIP]
+
 > See articles on [Caching](../spark-concepts/cache), [Persistence](../spark-concepts/persistence), and [Checkpointing and staging](../spark-concepts/checkpoint-staging) for the appropriate way to break or reuse lineage.
 
 ### Optimise
@@ -78,14 +78,14 @@ Run code on full dataset(s). Need further optimisation? Grab a link to the Spark
 - Keep track of executor storage and empty when a cache is not needed.
 - Warning: caching an object can force the entire object to be materialised, even if only parts of it are used in your code (e.g. if you filter a persisted object). This can increase run-time over not using persist.
 
-> [!TIP]
+> 
 > See article on [Persistence in Spark](../spark-concepts/persistence) for more details.
 
 #### 10. Spark session parameters
 
 Add extra settings only when they address an observed problem, rather than copying a session template. Review the [configuration hierarchy](../spark-overview/spark-defaults) and follow platform guidance for settings controlled by the cluster.
 
->[!NOTE]
+>
 >When overriding a default, add a comment beside the setting explaining the observed problem, why the chosen value helps, and any platform-specific assumptions. Revisit the override when the workload or platform changes.
 
 ##### Workload size guide
@@ -111,7 +111,7 @@ Row count is only a rough guide, not a rule for choosing resources. The number o
 
 Do not treat these as universal values or guaranteed fixes. Validate each change against the same workload and keep only changes with a demonstrated benefit.
 
->[!TIP]
+>
 > See [Partitioning](../spark-concepts/partitions) for partition sizing and [Garbage collection](../spark-concepts/garbage-collection) for the executor-sizing trade-offs.
 
 ### Further Resources
