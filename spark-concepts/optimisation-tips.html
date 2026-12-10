@@ -473,7 +473,7 @@ document.write(`
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#investigate-issues">Investigate issues</a><ul class="nav section-nav flex-column">
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#investigate-wide-operations-in-the-spark-ui">5. Investigate wide operations in the Spark UI</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#investigate-and-characterise-the-issue">5. Investigate and characterise the issue</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#how-is-spark-processing-the-data">6. How is Spark processing the data?</a></li>
 </ul>
 </li>
@@ -481,7 +481,11 @@ document.write(`
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#optimise-joins">7. Optimise joins</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#avoid-udfs-in-pyspark">8. Avoid UDFs in PySpark</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#caching">9. Caching</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#spark-session-parameters">10. Spark session parameters</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#spark-session-parameters">10. Spark session parameters</a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#workload-size-guide">Workload size guide</a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#ad-hoc-settings-for-special-cases">Ad hoc settings for special cases</a></li>
+</ul>
+</li>
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#further-resources">Further Resources</a><ul class="nav section-nav flex-column">
@@ -511,13 +515,14 @@ document.write(`
 </section>
 <section id="get-the-basics-right">
 <h2>Get the basics right<a class="headerlink" href="#get-the-basics-right" title="Permalink to this heading">#</a></h2>
+<p>Prefer query and data-layout improvements before changing session settings. The sections below cover reducing data volume, choosing file formats, avoiding unnecessary actions, and managing shuffles.</p>
 <section id="start-simple">
 <h3>1. Start simple<a class="headerlink" href="#start-simple" title="Permalink to this heading">#</a></h3>
 <ul class="simple">
 <li><p>Use a <span class="xref myst">default Spark session</span>. Do not copy Spark sessions from other projects.</p></li>
 <li><p>Consider taking a <a class="reference internal" href="../spark-functions/sampling.html"><span class="doc std std-doc">sample of your data</span></a> while you are developing the code for faster processing.</p></li>
 <li><p>Structure the code logically; not too much code in a single script.</p></li>
-<li><p>Use <a class="reference external" href="https://spark.apache.org/docs/latest/sql-performance-tuning.html#adaptive-query-execution">Adaptive Query Execution (AQE)</a> if available (Spark 3.x).</p></li>
+<li><p>Check that <a class="reference external" href="https://spark.apache.org/docs/latest/sql-performance-tuning.html#adaptive-query-execution">Adaptive Query Execution (AQE)</a> is enabled. It is enabled by default in Apache Spark 3.2+, but platform settings can override this.</p></li>
 </ul>
 </section>
 <section id="use-the-correct-file-formats">
@@ -525,6 +530,7 @@ document.write(`
 <ul class="simple">
 <li><p>Do not store intermediate data as text or CSV files. These should only be used when outputs need to be human readable. When you need to read from these file types always specify a schema.</p></li>
 <li><p>Use parquet files or Hive tables stored as parquet.</p></li>
+<li><p>Select only the columns needed; projection pushdown can reduce I/O for Parquet and ORC.</p></li>
 <li><p>Make sure you do not have lots of small files on HDFS (bad for Hadoop and bad for Spark).</p></li>
 </ul>
 </section>
@@ -533,30 +539,38 @@ document.write(`
 <ul class="simple">
 <li><p>Get rid of intermediate actions put in during development (e.g. <a class="reference external" href="https://spark.apache.org/docs/latest/api/python/reference/pyspark.sql/api/pyspark.sql.DataFrame.show.html"><code class="docutils literal notranslate"><span class="pre">.show()</span></code></a>, <a class="reference external" href="https://pillar.r-lib.org/reference/glimpse.html"><code class="docutils literal notranslate"><span class="pre">glimpse()</span></code></a>, <a class="reference external" href="https://spark.apache.org/docs/latest/api/python/reference/pyspark.sql/api/pyspark.sql.DataFrame.count.html"><code class="docutils literal notranslate"><span class="pre">.count()</span></code></a>, <a class="reference external" href="https://spark.rstudio.com/packages/sparklyr/latest/reference/sdf_dim.html"><code class="docutils literal notranslate"><span class="pre">sdf_nrow()</span></code></a>); these make Spark reprocess the result.</p></li>
 <li><p>Is it possible to replace any remaining actions with some transformations?</p></li>
+<li><p>Replace loops that each trigger an action with grouped or window-based transformations where appropriate; see <a class="reference internal" href="groups-not-loops.html"><span class="doc std std-doc">Groups, not loops</span></a> for the patterns and examples.</p></li>
 <li><p>If there is a repeated action needed on a DataFrame consider persisting (memory or disk).</p></li>
 </ul>
 </section>
 <section id="partitioning-and-shuffling">
 <h3>4. Partitioning and shuffling<a class="headerlink" href="#partitioning-and-shuffling" title="Permalink to this heading">#</a></h3>
 <ul class="simple">
-<li><p>If the amount of data you are processing is small for Spark, reduce the <code class="docutils literal notranslate"><span class="pre">spark.sql.shuffle.partitions</span></code> parameter.</p></li>
-<li><p>Use <a class="reference external" href="https://spark.apache.org/docs/latest/api/python/reference/pyspark.sql/api/pyspark.sql.DataFrame.coalesce.html"><code class="docutils literal notranslate"><span class="pre">.coalesce()</span></code></a>/<a class="reference external" href="https://spark.rstudio.com/packages/sparklyr/latest/reference/sdf_coalesce.html"><code class="docutils literal notranslate"><span class="pre">sdf_coalesce()</span></code></a> for small DataFrames, especially before writing them to disk.</p></li>
-<li><p>Shuffles are expensive, remove unnecessary shuffles.</p></li>
+<li><p>Filter early, where the query semantics allow, to reduce data entering joins and other expensive stages.</p></li>
+<li><p>Shuffles are expensive; avoid unnecessary redistribution with <code class="docutils literal notranslate"><span class="pre">repartition()</span></code>.</p></li>
+<li><p>Consider <a class="reference external" href="https://spark.apache.org/docs/latest/api/python/reference/pyspark.sql/api/pyspark.sql.DataFrame.coalesce.html"><code class="docutils literal notranslate"><span class="pre">.coalesce()</span></code></a>/<a class="reference external" href="https://spark.rstudio.com/packages/sparklyr/latest/reference/sdf_coalesce.html"><code class="docutils literal notranslate"><span class="pre">sdf_coalesce()</span></code></a> after substantial filtering or to reduce output file counts, but do not apply it routinely. Too few partitions can reduce parallelism.</p></li>
+<li><p>AQE can combine small partitions after a shuffle, reducing the need for manual changes. See <span class="xref myst">Automatic partition sizing with AQE</span> and <span class="xref myst">Partition count configuration</span> for details and examples.</p></li>
 </ul>
-<p><em>See guidance on <a class="reference internal" href="partitions.html"><span class="doc std std-doc">Partitioning</span></a> and <a class="reference internal" href="shuffling.html"><span class="doc std std-doc">Shuffling</span></a> for more details.</em></p>
+<blockquote>
+<div><p>See guidance on <a class="reference internal" href="partitions.html"><span class="doc std std-doc">Partitioning</span></a> and <a class="reference internal" href="shuffling.html"><span class="doc std std-doc">Shuffling</span></a> for more details.</p>
+</div></blockquote>
 <p>Run code on full dataset(s). Need further optimisation? Grab a link to the Spark UI.</p>
 </section>
 </section>
 <section id="investigate-issues">
 <h2>Investigate issues<a class="headerlink" href="#investigate-issues" title="Permalink to this heading">#</a></h2>
-<section id="investigate-wide-operations-in-the-spark-ui">
-<h3>5. Investigate wide operations in the Spark UI<a class="headerlink" href="#investigate-wide-operations-in-the-spark-ui" title="Permalink to this heading">#</a></h3>
+<section id="investigate-and-characterise-the-issue">
+<h3>5. Investigate and characterise the issue<a class="headerlink" href="#investigate-and-characterise-the-issue" title="Permalink to this heading">#</a></h3>
 <ul class="simple">
+<li><p>Check the Spark UI for uneven task sizes (skew), data spilling from memory to disk, long stages, large shuffles, failed executors, and growing storage use. Use the task details to check whether the problem is related to memory, disk space, partition count, or time spent running Python code.</p></li>
+<li><p>Check the Spark properties shown in the Spark UI’s <code class="docutils literal notranslate"><span class="pre">Environment</span></code> tab, or use <span class="xref myst">How to inspect the default session</span>. For SQL settings changed while the session is running, use <code class="docutils literal notranslate"><span class="pre">spark.conf.get(&quot;setting.name&quot;)</span></code> in PySpark or <code class="docutils literal notranslate"><span class="pre">SET</span> <span class="pre">setting.name</span></code> in Spark SQL; these changes may not appear in the Environment tab.</p></li>
 <li><p>Set the <span class="xref myst">job description</span> in the code to help identify actions that relate to jobs in the UI.</p></li>
-<li><p>Look for task skew and spill to disk.</p></li>
-<li><p>Do a group by and count of join keys or window keys to look for the skew in the data.</p></li>
+<li><p>For skew, compare task sizes in the Spark UI or group by the join or window keys and count the rows for each key.</p></li>
+<li><p>Try improving the query or how the data is stored before changing session settings. If a setting needs changing, change one at a time and re-run the same workload to check whether it helps.</p></li>
 </ul>
-<p><em>See articles on <span class="xref myst">Spark Application and UI</span> and <span class="xref myst">Partitions</span> for more details.</em></p>
+<blockquote>
+<div><p>See articles on <span class="xref myst">Spark Application and UI</span> and <span class="xref myst">Partitions</span> for more details.</p>
+</div></blockquote>
 </section>
 <section id="how-is-spark-processing-the-data">
 <h3>6. How is Spark processing the data?<a class="headerlink" href="#how-is-spark-processing-the-data" title="Permalink to this heading">#</a></h3>
@@ -565,7 +579,9 @@ document.write(`
 <li><p>Find the relevant SQL DAG in the UI.</p></li>
 <li><p>Complex plans can be simplified using persistence</p></li>
 </ul>
-<p><em>See article on <a class="reference internal" href="cache.html"><span class="doc std std-doc">Cache</span></a> for more details</em>.</p>
+<blockquote>
+<div><p>See articles on <a class="reference internal" href="cache.html"><span class="doc std std-doc">Caching</span></a>, <a class="reference internal" href="persistence.html"><span class="doc std std-doc">Persistence</span></a>, and <a class="reference internal" href="checkpoint-staging.html"><span class="doc std std-doc">Checkpointing and staging</span></a> for the appropriate way to break or reuse lineage.</p>
+</div></blockquote>
 </section>
 </section>
 <section id="optimise">
@@ -574,7 +590,7 @@ document.write(`
 <h3>7. Optimise joins<a class="headerlink" href="#optimise-joins" title="Permalink to this heading">#</a></h3>
 <ul class="simple">
 <li><p>Consider <span class="xref myst">replacing a join with narrow transformation</span></p></li>
-<li><p><span class="xref myst">Use a broadcast join</span> when joining with small DataFrame.</p></li>
+<li><p><span class="xref myst">Use a broadcast join</span> when one side is small enough to fit safely in each executor’s memory; inspect the plan first, as Spark may already choose a broadcast join.</p></li>
 <li><p>Consider a <a class="reference internal" href="salted-joins.html"><span class="doc std std-doc">salted join</span></a> if skew is a real issue. Alternatively, if there is just one over-represented key, use a separate join for this key and union later.</p></li>
 </ul>
 </section>
@@ -582,6 +598,7 @@ document.write(`
 <h3>8. Avoid UDFs in PySpark<a class="headerlink" href="#avoid-udfs-in-pyspark" title="Permalink to this heading">#</a></h3>
 <ul class="simple">
 <li><p>Use <code class="docutils literal notranslate"><span class="pre">spark.sql.functions</span></code> by default.</p></li>
+<li><p>Built-in functions preserve Catalyst optimisation and avoid Python row-by-row overhead.</p></li>
 <li><p>Use vectorised pandas/numpy UDFs when functionality is not available in <code class="docutils literal notranslate"><span class="pre">spark.sql.functions</span></code>.</p></li>
 <li><p>If you cannot avoid scalar UDFs at all consider increasing the proportion of off-head memory allocated to the executors.</p></li>
 </ul>
@@ -594,16 +611,88 @@ document.write(`
 <li><p>Keep track of executor storage and empty when a cache is not needed.</p></li>
 <li><p>Warning: caching an object can force the entire object to be materialised, even if only parts of it are used in your code (e.g. if you filter a persisted object). This can increase run-time over not using persist.</p></li>
 </ul>
-<p><em>See article on <a class="reference internal" href="persistence.html"><span class="doc std std-doc">Persistence in Spark</span></a> for more details.</em></p>
+<blockquote>
+<div><p>See article on <a class="reference internal" href="persistence.html"><span class="doc std std-doc">Persistence in Spark</span></a> for more details.</p>
+</div></blockquote>
 </section>
 <section id="spark-session-parameters">
 <h3>10. Spark session parameters<a class="headerlink" href="#spark-session-parameters" title="Permalink to this heading">#</a></h3>
-<ul class="simple">
-<li><p>Explore some <a class="reference internal" href="../spark-overview/spark-session-guidance.html"><span class="doc std std-doc">Spark session parameters</span></a> to help tune the session to the particular job at hand.</p></li>
-<li><p>For troublesome joins, grouping or windows with a small number of larger keys try a smaller number of larger executors.</p></li>
-<li><p>For troublesome joins, grouping or windows with a large number of smaller keys try a larger number of smaller executors.</p></li>
-</ul>
-<p><em>See section on <span class="xref myst">Intermediate partitions in wide operations</span> for more details.</em></p>
+<p>Add extra settings only when they address an observed problem, rather than copying a session template. Review the <a class="reference internal" href="../spark-overview/spark-defaults.html"><span class="doc std std-doc">configuration hierarchy</span></a> and follow platform guidance for settings controlled by the cluster.</p>
+<blockquote>
+<div><p>When overriding a default, add a comment beside the setting explaining the observed problem, why the chosen value helps, and any platform-specific assumptions. Revisit the override when the workload or platform changes.</p>
+</div></blockquote>
+<section id="workload-size-guide">
+<h4>Workload size guide<a class="headerlink" href="#workload-size-guide" title="Permalink to this heading">#</a></h4>
+<p>Row count is only a rough guide, not a rule for choosing resources. The number of columns, joins, shuffles, window functions, Python UDFs, and uneven group sizes can make even smaller datasets slow to process. Start with the default session and check how it handles your work before changing settings.</p>
+<table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Workload band</p></th>
+<th class="head text-right"><p>Illustrative row count</p></th>
+<th class="head"><p>Typical characteristics</p></th>
+<th class="head"><p>Guidance</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Small</p></td>
+<td class="text-right"><p>Up to ~1 million rows</p></td>
+<td><p>Narrow tables, filters, simple aggregations, light joins</p></td>
+<td><p>Start with the default session. Use local mode only for sampled or dummy data.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Medium</p></td>
+<td class="text-right"><p>~1 million to ~50 million rows</p></td>
+<td><p>Repeated transformations, moderate joins, standard production pipelines</p></td>
+<td><p>Stay on the default session first. Inspect the Spark UI before changing settings.</p></td>
+</tr>
+<tr class="row-even"><td><p>Large</p></td>
+<td class="text-right"><p>~50 million to ~200 million rows</p></td>
+<td><p>Heavy shuffles, wide aggregations, complex joins, window functions</p></td>
+<td><p>Default session may still work, but check partitioning, uneven group sizes, and storage use early.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Extra-large</p></td>
+<td class="text-right"><p>200 million+ rows, or multiple very large inputs</p></td>
+<td><p>Very uneven group sizes, repeated shuffle stages, large intermediate outputs</p></td>
+<td><p>Start with defaults, then change settings only for problems you have observed.</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="ad-hoc-settings-for-special-cases">
+<h4>Ad hoc settings for special cases<a class="headerlink" href="#ad-hoc-settings-for-special-cases" title="Permalink to this heading">#</a></h4>
+<table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Symptom or use case</p></th>
+<th class="head"><p>Settings to consider</p></th>
+<th class="head"><p>Checks before changing</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Many tiny shuffle tasks</p></td>
+<td><p>AQE coalescing settings, then <code class="docutils literal notranslate"><span class="pre">spark.sql.shuffle.partitions</span></code> if needed</p></td>
+<td><p>Check that AQE coalescing is active before manually lowering the initial count.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Large shuffle partitions with long-running tasks or spill</p></td>
+<td><p>Increase <code class="docutils literal notranslate"><span class="pre">spark.sql.shuffle.partitions</span></code> where appropriate</p></td>
+<td><p>Distinguish an insufficient initial count from skew using stage/task evidence.</p></td>
+</tr>
+<tr class="row-even"><td><p>Executors retained because shuffle data is still tracked</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">spark.dynamicAllocation.shuffleTracking.timeout</span></code></p></td>
+<td><p>Applies when dynamic allocation and shuffle tracking are enabled. A finite timeout can cause shuffle recomputation; consult platform support rather than treating it as a general disk-pressure fix.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Unused shuffle files retained in long-running applications</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">spark.cleaner.periodicGC.interval</span></code></p></td>
+<td><p>With platform support, check whether delayed garbage collection is preventing cleanup. This does not remove shuffle data still needed by the application.</p></td>
+</tr>
+<tr class="row-even"><td><p>S3A upload buffering puts pressure on local disk</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">spark.hadoop.fs.s3a.fast.upload.buffer</span></code></p></td>
+<td><p>The <code class="docutils literal notranslate"><span class="pre">bytebuffer</span></code> option uses off-heap memory instead of disk. Check the Hadoop version, concurrent uploads, and memory capacity with platform support before changing it.</p></td>
+</tr>
+</tbody>
+</table>
+<p>Do not treat these as universal values or guaranteed fixes. Validate each change against the same workload and keep only changes with a demonstrated benefit.</p>
+<blockquote>
+<div><p>See <a class="reference internal" href="partitions.html"><span class="doc std std-doc">Partitioning</span></a> for partition sizing and <a class="reference internal" href="garbage-collection.html"><span class="doc std std-doc">Garbage collection</span></a> for the executor-sizing trade-offs.</p>
+</div></blockquote>
+</section>
 </section>
 </section>
 <section id="further-resources">
@@ -612,7 +701,7 @@ document.write(`
 <ul class="simple">
 <li><p><a class="reference internal" href="../spark-overview/example-spark-sessions.html"><span class="doc std std-doc">Example Spark Sessions</span></a></p>
 <ul>
-<li><p><span class="xref myst">Default/Blank Session</span>.</p></li>
+<li><p><span class="xref myst">Default session</span>.</p></li>
 </ul>
 </li>
 <li><p><a class="reference internal" href="../spark-functions/sampling.html"><span class="doc std std-doc">Sampling</span></a></p></li>
@@ -636,6 +725,9 @@ document.write(`
 </li>
 <li><p><a class="reference internal" href="salted-joins.html"><span class="doc std std-doc">Salted Joins</span></a></p></li>
 <li><p><a class="reference internal" href="persistence.html"><span class="doc std std-doc">Persisting in Spark</span></a></p></li>
+<li><p><a class="reference internal" href="checkpoint-staging.html"><span class="doc std std-doc">Checkpointing and staging</span></a></p></li>
+<li><p><a class="reference internal" href="groups-not-loops.html"><span class="doc std std-doc">Groups, not loops</span></a></p></li>
+<li><p><a class="reference internal" href="garbage-collection.html"><span class="doc std std-doc">Garbage collection</span></a></p></li>
 <li><p><a class="reference internal" href="../spark-overview/spark-session-guidance.html"><span class="doc std std-doc">Guidance on Spark Sessions</span></a></p></li>
 </ul>
 <p>PySpark Documentation:</p>
@@ -655,6 +747,13 @@ document.write(`
 <p>Spark Documentation:</p>
 <ul class="simple">
 <li><p><a class="reference external" href="https://spark.apache.org/docs/latest/sql-performance-tuning.html#adaptive-query-execution">Adaptive Query Execution (AQE)</a></p></li>
+<li><p><a class="reference external" href="https://spark.apache.org/docs/latest/sql-performance-tuning.html#coalescing-post-shuffle-partitions">Coalescing post-shuffle partitions</a></p></li>
+<li><p><a class="reference external" href="https://spark.apache.org/docs/latest/configuration.html">Spark configuration</a></p></li>
+<li><p><a class="reference external" href="https://spark.apache.org/docs/latest/web-ui.html">Spark Web UI</a></p></li>
+</ul>
+<p>Hadoop Documentation:</p>
+<ul class="simple">
+<li><p><a class="reference external" href="https://hadoop.apache.org/docs/stable/hadoop-aws/tools/hadoop-aws/performance.html#How_S3A_writes_data_to_S3">S3A upload buffering</a></p></li>
 </ul>
 <p>Other Links:</p>
 <ul class="simple">
@@ -740,7 +839,7 @@ document.write(`
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#investigate-issues">Investigate issues</a><ul class="nav section-nav flex-column">
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#investigate-wide-operations-in-the-spark-ui">5. Investigate wide operations in the Spark UI</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#investigate-and-characterise-the-issue">5. Investigate and characterise the issue</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#how-is-spark-processing-the-data">6. How is Spark processing the data?</a></li>
 </ul>
 </li>
@@ -748,7 +847,11 @@ document.write(`
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#optimise-joins">7. Optimise joins</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#avoid-udfs-in-pyspark">8. Avoid UDFs in PySpark</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#caching">9. Caching</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#spark-session-parameters">10. Spark session parameters</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#spark-session-parameters">10. Spark session parameters</a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#workload-size-guide">Workload size guide</a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#ad-hoc-settings-for-special-cases">Ad hoc settings for special cases</a></li>
+</ul>
+</li>
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#further-resources">Further Resources</a><ul class="nav section-nav flex-column">
