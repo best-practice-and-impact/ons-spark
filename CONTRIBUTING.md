@@ -167,6 +167,10 @@ This repository uses the Sphinx-based Jupyter Book (version 1.x), not the MyST-b
 4. Run `jupyter-book build ons-spark/`
 5. Check the built HTML pages are correct (these will be in ons-spark/_build/html)
 
+The GitHub Pages deployment workflow uses Python 3.8 on `ubuntu-22.04`.
+The runner is pinned because newer Ubuntu runner images do not provide Python 3.8.
+Pushes to `main` build the book and publish the HTML to the `gh-pages` branch.
+
 ## Environment Set-up
 
 This repository is built using a relatively complex set of dependencies, including both Python and R programming languages and Spark. A list of environment requirements is below:
